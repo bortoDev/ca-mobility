@@ -1,0 +1,43 @@
+services:
+  # front-end Angular
+  front-end:
+    build:
+      context: ./front-end
+      dockerfile: Dockerfile
+    ports:
+      - "4200:4200"
+    env_file:
+      - .env
+    depends_on:
+      - back-end
+    networks:
+      - database-project
+    restart: unless-stopped
+
+  # back-end Flask e sqlite db
+  back-end:
+    build:
+      context: ./back-end
+      dockerfile: Dockerfile
+    ports:
+      - "8080:8080"
+    env_file:
+      - .env
+    # Path specifici del container (il volume backend-db e' montato su /app/db).
+    # Stanno qui e non in .env per non rompere l'avvio in locale del back-end.
+    environment:
+      - DATABASE_URL=sqlite:////app/db/overseas.db
+      - UPLOAD_FOLDER=/app/db/uploads
+    volumes:
+      - backend-db:/app/db
+    networks:
+      - database-project
+    restart: unless-stopped
+
+networks:
+  database-project:
+    name: database-project
+    driver: bridge
+
+volumes:
+  backend-db:

@@ -1,0 +1,69 @@
+<div class="row justify-content-center">
+  <div class="col-12 col-md-10 col-lg-7">
+    <div class="card shadow-sm">
+      <div class="card-body p-4">
+        <h1 class="h4 mb-1">New Mobility Application</h1>
+        <p class="text-muted mb-4">Fill in the fields below to start a new application.</p>
+
+        <form [formGroup]="applicationForm" (ngSubmit)="onSubmit()">
+          <div class="row">
+            <div class="col-md-6 mb-3">
+              <label class="form-label">Coordinator</label>
+              <select class="form-select" formControlName="coordinator">
+                <option value="" disabled selected>Select a coordinator</option>
+                @for (prof of coordinators; track prof._id) {
+                <option [value]="prof._id">{{ prof.name }} {{ prof.surname }}</option>
+                }
+              </select>
+            </div>
+
+            <div class="col-md-6 mb-3">
+              <label class="form-label">Host Institution</label>
+              <select class="form-select" formControlName="hostInstitution">
+                <option value="" disabled selected>Select a host institution</option>
+                @for (inst of hostInstitutions; track inst._id) {
+                <option [value]="inst._id">{{ inst.name }} ({{ inst.country }})</option>
+                }
+              </select>
+            </div>
+
+            <div class="col-md-6 mb-3">
+              <label class="form-label">Academic Year</label>
+              <select class="form-select" formControlName="academicYear">
+                @for (year of academicYears; track year) {
+                <option [value]="year">{{ year }}</option>
+                }
+              </select>
+            </div>
+
+            <div class="col-md-6 mb-3">
+              <label class="form-label">Mobility Period</label>
+              <select class="form-select" formControlName="mobilityPeriod">
+                <option value="" disabled selected>Select the period</option>
+                <option value="first_semester">First Semester</option>
+                <option value="second_semester">Second Semester</option>
+                <option value="full_year">Full Year</option>
+              </select>
+            </div>
+          </div>
+
+          <p class="text-muted small">
+            After creating the application you will add the exams mapping (foreign course -> Ca' Foscari course)
+            from the application page, before uploading the Learning Agreement.
+          </p>
+
+          @if (submitError) {
+          <div class="alert alert-danger py-2">{{ submitError }}</div>
+          }
+
+          <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-primary" [disabled]="applicationForm.invalid">
+              Create Application
+            </button>
+            <button type="button" class="btn btn-outline-secondary" routerLink="/dashboard">Cancel</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>

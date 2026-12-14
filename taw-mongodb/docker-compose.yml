@@ -1,0 +1,51 @@
+services:
+  frontend:
+    build:
+      context: ./frontend/
+      dockerfile: Dockerfile
+    ports:
+      - "4200:4200"
+    depends_on:
+      - backend
+    networks:
+      - taw-project
+    command: npm start -- --host 0.0.0.0 --poll 2000
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    ports:
+      - "8080:8080"
+    depends_on:
+      mongo-taw:
+        condition: service_healthy
+    networks:
+      - taw-project
+    restart: unless-stopped
+    volumes:
+      - uploads-data:/app/uploads
+
+  mongo-taw:
+    image: mongo:6
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb-data:/data/db
+    networks:
+      - taw-project
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+networks:
+  taw-project:
+    name: taw-project
+    driver: bridge
+
+volumes:
+  mongodb-data:
+  uploads-data:

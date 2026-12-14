@@ -1,0 +1,440 @@
+@if (application) {
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+  <h1 class="h4 mb-0">Mobility Application - {{ application.hostInstitution.name }}</h1>
+  <div>
+    <span class="text-muted me-1">Current status:</span>
+    <span class="badge rounded-pill bg-dark fs-6 text-status">{{ application.status }}</span>
+  </div>
+</div>
+
+<!-- Informazioni generali -->
+<div class="card shadow-sm mb-3">
+  <div class="card-header fw-semibold">General Information</div>
+  <div class="card-body">
+    <div class="row">
+      <div class="col-md-6">
+        <p class="mb-2"><strong>Student:</strong> {{ application.student.name }} {{ application.student.surname }}</p>
+        <p class="mb-2"><strong>Coordinator:</strong> {{ application.coordinator.name }} {{ application.coordinator.surname }}</p>
+        <p class="mb-2"><strong>Academic Year:</strong> {{ application.academicYear }}</p>
+        <p class="mb-2"><strong>Period:</strong>&nbsp;<span class="text-status">{{ application.mobilityPeriod }}</span></p>
+      </div>
+      <div class="col-md-6">
+        @if (application.actualArrivalDate) {
+        <p class="mb-2"><strong>Actual Arrival:</strong> {{ application.actualArrivalDate | date:'dd/MM/yyyy' }}</p>
+        }
+        @if (application.actualDepartureDate) {
+        <p class="mb-2"><strong>Actual Departure:</strong> {{ application.actualDepartureDate | date:'dd/MM/yyyy' }}</p>
+        }
+        @if (application.preDepartureCompletedAt) {
+        <p class="mb-2"><strong>Pre-departure completed on:</strong> {{ application.preDepartureCompletedAt | date:'dd/MM/yyyy' }}</p>
+        }
+        @if (application.status === 'canceled' && application.cancelReason) {
+        <p class="mb-0 text-danger"><strong>Cancellation reason:</strong> {{ application.cancelReason }}</p>
+        }
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- DURANTE LA MOBILITÀ: date di arrivo e partenza (studente) -->
+@if (currentUserRole === 'student' && (application.status === 'pre_departure_completed' || application.status === 'mobility_in_progress')) {
+<div class="card shadow-sm mb-3">
+  <div class="card-header fw-semibold">During Mobility: Actual Dates</div>
+  <div class="card-body">
+    <p class="text-muted">Enter your actual arrival and departure dates.</p>
+    @if (datesError) {
+    <div class="alert alert-danger py-2">{{ datesError }}</div>
+    }
+    @if (datesSuccess) {
+    <div class="alert alert-success py-2">{{ datesSuccess }}</div>
+    }
+    <div class="row g-3 align-items-end">
+      <div class="col-sm-4">
+        <label class="form-label">Arrival Date</label>
+        <input type="date" class="form-control" [(ngModel)]="arrivalDateInput">
+      </div>
+      <div class="col-sm-4">
+        <label class="form-label">Departure Date</label>
+        <input type="date" class="form-control" [(ngModel)]="departureDateInput">
+      </div>
+      <div class="col-sm-4">
+        <button class="btn btn-primary" (click)="saveDates()">Save Dates</button>
+      </div>
+    </div>
+  </div>
+</div>
+}
+
+<!-- Learning Agreement -->
+<div class="card shadow-sm mb-3">
+  <div class="card-header fw-semibold">Learning Agreement (LA)</div>
+  <div class="card-body">
+    @if (hasLearningAgreement()) {
+    <p class="mb-2">The document has been uploaded.</p>
+    <button class="btn btn-outline-secondary" (click)="viewLA()">View Latest LA</button>
+    } @else {
+    <p class="text-muted mb-0">No Learning Agreement available.</p>
+    }
+
+    @if (currentUserRole === 'student' && (application.status === 'created' || application.status === 'waiting_for_la_approval')) {
+    <hr>
+    <label class="form-label">Upload your Learning Agreement (PDF only, max 10 MB)</label>
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+      <input type="file" class="form-control" style="max-width: 360px;" accept="application/pdf" (change)="onFileSelected($event)">
+      <button class="btn btn-primary" [disabled]="!selectedFile" (click)="uploadLA()">Upload Document</button>
+    </div>
+    }
+  </div>
+</div>
+
+<!-- Mappatura esami -->
+<div class="card shadow-sm mb-3">
+  <div class="card-header fw-semibold">Exams Mapping</div>
+  <div class="card-body">
+    @if (examReviewError) {
+    <div class="alert alert-danger py-2">{{ examReviewError }}</div>
+    }
+    @if (examGradeError) {
+    <div class="alert alert-danger py-2">{{ examGradeError }}</div>
+    }
+    @if (examEditError) {
+    <div class="alert alert-danger py-2">{{ examEditError }}</div>
+    }
+    @if (examGradeSuccess) {
+    <div class="alert alert-success py-2">{{ examGradeSuccess }}</div>
+    }
+
+    @if (application.examMappings && application.examMappings.length > 0) {
+    <div class="table-responsive">
+      <table class="table table-striped table-bordered align-middle">
+        <thead class="table-light">
+          <tr>
+            <th>Foreign Course</th>
+            <th>Home Course</th>
+            <th>Grade / Exam Date</th>
+            <th>Approval Status</th>
+            @if (currentUserRole === 'academic_coordinator') {
+            <th>Coordinator Actions</th>
+            }
+            @if (currentUserRole === 'student' && (application.status === 'created' || application.status === 'waiting_for_la_approval')) {
+            <th>Student Actions</th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (exam of application.examMappings; track exam._id) {
+          <tr>
+            <!-- Cella corso estero: in modifica diventa un set di input -->
+            <td>
+              @if (editingExamId === exam._id) {
+              <div class="d-flex flex-column gap-1">
+                <input type="text" class="form-control form-control-sm" [(ngModel)]="editExamData.foreingCourseCode" placeholder="Code">
+                <input type="text" class="form-control form-control-sm" [(ngModel)]="editExamData.foreingCourseTitle" placeholder="Title">
+                <input type="number" min="1" class="form-control form-control-sm" [(ngModel)]="editExamData.foreingCourseCredits" placeholder="CFU">
+              </div>
+              } @else {
+              {{ exam.foreingCourseTitle }} ({{ exam.foreingCourseCode }}) - {{ exam.foreingCourseCredits }} CFU
+              }
+            </td>
+            <!-- Cella corso Cà Foscari: in modifica diventa un set di input -->
+            <td>
+              @if (editingExamId === exam._id) {
+              <div class="d-flex flex-column gap-1">
+                <input type="text" class="form-control form-control-sm" [(ngModel)]="editExamData.homeCourseCode" placeholder="Code">
+                <input type="text" class="form-control form-control-sm" [(ngModel)]="editExamData.homeCourseTitle" placeholder="Title">
+                <input type="number" min="1" class="form-control form-control-sm" [(ngModel)]="editExamData.homeCourseCredits" placeholder="CFU">
+              </div>
+              } @else {
+              {{ exam.homeCourseTitle }} ({{ exam.homeCourseCode }}) - {{ exam.homeCourseCredits }} CFU
+              }
+            </td>
+
+            <!-- Colonna voto / data: lo studente li inserisce dopo il rientro -->
+            <td>
+              @if (currentUserRole === 'student' && (application.status === 'mobility_in_progress' || application.status === 'under_exam_recognition')) {
+              <div class="d-flex flex-column gap-1" style="min-width: 130px;">
+                <input type="text" class="form-control form-control-sm" [(ngModel)]="examGradeInputs[exam._id!]" placeholder="Grade">
+                <input type="date" class="form-control form-control-sm" [(ngModel)]="examDateInputs[exam._id!]">
+                <button class="btn btn-sm btn-primary" (click)="saveExamGrade(exam)">Save grade</button>
+              </div>
+              } @else {
+              @if (exam.gradeObtained || exam.examDate) {
+              <span>{{ exam.gradeObtained || '-' }}
+                @if (exam.examDate) { <br><small class="text-muted">{{ exam.examDate | date:'dd/MM/yyyy' }}</small> }
+              </span>
+              } @else {
+              <span class="text-muted">-</span>
+              }
+              }
+            </td>
+
+            <td>
+              @if (exam.recognitionDecision === 'approved') {
+              <span class="badge bg-success">approved</span>
+              } @else if (exam.recognitionDecision === 'rejected') {
+              <span class="badge bg-danger">rejected</span>
+              } @else {
+              <span class="badge bg-secondary">pending</span>
+              }
+              @if (exam.recognitionDecision === 'rejected' && exam.recognitionNote) {
+              <br><small class="text-danger">{{ exam.recognitionNote }}</small>
+              }
+            </td>
+
+            @if (currentUserRole === 'academic_coordinator') {
+            <td>
+              @if (exam.recognitionDecision === 'pending' && (application.status === 'waiting_for_la_approval' || application.status === 'under_exam_recognition')) {
+              <div class="d-flex flex-column gap-1" style="min-width: 150px;">
+                <input type="text" class="form-control form-control-sm" [(ngModel)]="examNotes[exam._id!]" placeholder="Reject reason...">
+                <div class="d-flex gap-1">
+                  <button class="btn btn-sm btn-success" (click)="reviewSingleExam(exam, 'approved')">Approve</button>
+                  <button class="btn btn-sm btn-danger" (click)="reviewSingleExam(exam, 'rejected')">Reject</button>
+                </div>
+              </div>
+              } @else {
+              <span class="text-muted small">Reviewed or unavailable</span>
+              }
+            </td>
+            }
+
+            <!-- Azioni studente (solo prima della partenza): modifica / elimina esame -->
+            @if (currentUserRole === 'student' && (application.status === 'created' || application.status === 'waiting_for_la_approval')) {
+            <td>
+              @if (editingExamId === exam._id) {
+              <div class="d-flex gap-1">
+                <button class="btn btn-sm btn-success" (click)="saveEditExam(exam)">Save</button>
+                <button class="btn btn-sm btn-outline-secondary" (click)="cancelEditExam()">Cancel</button>
+              </div>
+              } @else {
+              <div class="d-flex gap-1">
+                <button class="btn btn-sm btn-outline-primary" (click)="startEditExam(exam)">Edit</button>
+                <button class="btn btn-sm btn-outline-danger" (click)="deleteExamMapping(exam)">Delete</button>
+              </div>
+              }
+            </td>
+            }
+          </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    } @else {
+    <p class="text-muted">No exams mapped yet.</p>
+    }
+
+    @if (currentUserRole === 'student' && (application.status === 'created' || application.status === 'waiting_for_la_approval')) {
+    <hr>
+    <h2 class="h6">Add Exam Mapping</h2>
+    <form [formGroup]="examForm" (ngSubmit)="addExam()">
+      <div class="row g-2 mb-2">
+        <div class="col-md-4"><input type="text" class="form-control" formControlName="foreingCourseCode" placeholder="Foreign Code"></div>
+        <div class="col-md-5"><input type="text" class="form-control" formControlName="foreingCourseTitle" placeholder="Foreign Title"></div>
+        <div class="col-md-3"><input type="number" min="1" class="form-control" formControlName="foreingCourseCredits" placeholder="Credits (CFU)"></div>
+      </div>
+      <div class="row g-2 mb-3">
+        <div class="col-md-4"><input type="text" class="form-control" formControlName="homeCourseCode" placeholder="Home Code"></div>
+        <div class="col-md-5"><input type="text" class="form-control" formControlName="homeCourseTitle" placeholder="Home Title"></div>
+        <div class="col-md-3"><input type="number" min="1" class="form-control" formControlName="homeCourseCredits" placeholder="Credits (CFU)"></div>
+      </div>
+      <button type="submit" class="btn btn-primary" [disabled]="examForm.invalid">Save Exam</button>
+    </form>
+    }
+
+    <!-- Revisione del LA da parte del coordinatore -->
+    @if (currentUserRole === 'academic_coordinator' && application.status === 'waiting_for_la_approval') {
+    <hr>
+    <div class="border rounded p-3 bg-light">
+      <h2 class="h6">Coordinator Action: Approve / Reject the Learning Agreement</h2>
+      <p class="text-muted">Review the exams mapping above and the uploaded LA, then decide. If you reject, specify the reason.</p>
+      <textarea class="form-control mb-2" [(ngModel)]="reviewMotivation" placeholder="Write the rejection reason here..."></textarea>
+      @if (reviewError) {
+      <div class="alert alert-danger py-2">{{ reviewError }}</div>
+      }
+      <div class="d-flex gap-2">
+        <button class="btn btn-success" (click)="reviewLA('approved')">Approve LA</button>
+        <button class="btn btn-danger" (click)="reviewLA('rejected')">Reject LA</button>
+      </div>
+    </div>
+    }
+
+    <!-- Verifica pre-partenza da parte dell'ufficio Overseas -->
+    @if (currentUserRole === 'overseas_staff' && application.status === 'learning_agreement_approved') {
+    <hr>
+    <div class="border border-primary rounded p-3">
+      <h2 class="h6">Overseas Office: Pre-departure Check</h2>
+      <p class="text-muted">The Learning Agreement and the exams mapping have been approved. Record that the pre-departure phase is completed.</p>
+      @if (preDepartureError) {
+      <div class="alert alert-danger py-2">{{ preDepartureError }}</div>
+      }
+      <button class="btn btn-success" (click)="markPreDeparture()">Mark Pre-departure as Completed</button>
+    </div>
+    }
+  </div>
+</div>
+
+<!-- MODIFICHE LA: revisione del coordinatore -->
+@if (currentUserRole === 'academic_coordinator' && getPendingModification(); as pendingMod) {
+<div class="card shadow-sm mb-3 border-warning">
+  <div class="card-header bg-warning fw-semibold">Coordinator Action: Learning Agreement Modification</div>
+  <div class="card-body">
+    <p>The student proposed a modification to the Learning Agreement. Review the new document and the updated exam
+      mapping above, then approve or reject. If you reject, the previously agreed exams are restored.</p>
+    <p><strong>Reason given by the student:</strong> {{ pendingMod.description }}</p>
+    <button class="btn btn-outline-secondary mb-3" (click)="viewLA()">View Proposed Learning Agreement</button>
+    @if (modificationError) {
+    <div class="alert alert-danger py-2">{{ modificationError }}</div>
+    }
+    <textarea class="form-control mb-2" [(ngModel)]="modificationMotivation" placeholder="Rejection reason (required if you reject)..."></textarea>
+    <div class="d-flex gap-2">
+      <button class="btn btn-success" (click)="reviewModification(pendingMod._id, 'approved')">Approve Modification</button>
+      <button class="btn btn-danger" (click)="reviewModification(pendingMod._id, 'rejected')">Reject Modification</button>
+    </div>
+  </div>
+</div>
+}
+
+<!-- Storico dei documenti caricati (tutti i ruoli) -->
+@if (documents.length > 0) {
+<div class="card shadow-sm mb-3">
+  <div class="card-header fw-semibold d-flex justify-content-between align-items-center">
+    <span>Uploaded Documents History</span>
+    <button class="btn btn-sm btn-outline-secondary" (click)="showDocumentsHistory = !showDocumentsHistory">
+      {{ showDocumentsHistory ? 'Hide' : 'Show' }} ({{ documents.length }})
+    </button>
+  </div>
+  @if (showDocumentsHistory) {
+  <div class="table-responsive">
+    <table class="table table-sm table-striped align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Document</th>
+          <th>Version</th>
+          <th>File Name</th>
+          <th>Uploaded By</th>
+          <th>Uploaded On</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (doc of documents; track doc._id) {
+        <tr>
+          <td>
+            @if (doc.documentType === 'learning_agreement') {
+            <span class="badge bg-primary">Learning Agreement</span>
+            } @else {
+            <span class="badge bg-info text-dark">Transcript of Records</span>
+            }
+          </td>
+          <td>v{{ doc.versionNumber }}</td>
+          <td>{{ doc.fileName }}</td>
+          <td>{{ getUploaderName(doc.uploadedBy) }}</td>
+          <td>{{ doc.uploadedAt | date:'dd/MM/yyyy HH:mm' }}</td>
+        </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  }
+</div>
+}
+
+<!-- Storico delle modifiche al LA (tutti i ruoli) -->
+@if (modifications.length > 0) {
+<div class="card shadow-sm mb-3">
+  <div class="card-header fw-semibold">Learning Agreement Modifications History</div>
+  <ul class="list-group list-group-flush">
+    @for (mod of modifications; track mod._id) {
+    <li class="list-group-item">
+      @if (mod.status === 'approved') { <span class="badge bg-success me-1">approved</span> }
+      @else if (mod.status === 'rejected') { <span class="badge bg-danger me-1">rejected</span> }
+      @else { <span class="badge bg-secondary me-1">pending</span> }
+      {{ mod.description }}
+      @if (mod.status === 'rejected' && mod.motivation) {
+      <br><small class="text-danger">Rejection reason: {{ mod.motivation }}</small>
+      }
+    </li>
+    }
+  </ul>
+</div>
+}
+
+<!-- DOPO IL RIENTRO: Transcript of Records -->
+@if (currentUserRole === 'overseas_staff' || hasTranscript() ||
+     (currentUserRole === 'student' && (application.status === 'mobility_in_progress' || application.status === 'under_exam_recognition'))) {
+<div class="card shadow-sm mb-3">
+  <div class="card-header fw-semibold">Transcript of Records (ToR)</div>
+  <div class="card-body">
+    @if (hasTranscript()) {
+    <p class="mb-2">The Transcript of Records has been uploaded.</p>
+    <button class="btn btn-outline-secondary" (click)="viewTranscript()">View Transcript</button>
+    } @else {
+    <p class="text-muted mb-0">No Transcript of Records available yet.</p>
+    }
+
+    @if (currentUserRole === 'student' && (application.status === 'mobility_in_progress' || application.status === 'under_exam_recognition')) {
+    <hr>
+    <label class="form-label">Upload your Transcript of Records (PDF only, max 10 MB)</label>
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+      <input type="file" class="form-control" style="max-width: 360px;" accept="application/pdf" (change)="onTranscriptSelected($event)">
+      <button class="btn btn-primary" [disabled]="!selectedTranscriptFile" (click)="uploadTranscript()">Upload Transcript</button>
+    </div>
+    @if (transcriptError) {
+    <div class="alert alert-danger py-2 mt-2">{{ transcriptError }}</div>
+    }
+    <p class="form-text">After uploading the Transcript, enter the grade and exam date for each exam in the table above.</p>
+    }
+  </div>
+</div>
+}
+
+<!-- Azioni di gestione -->
+@if (
+(currentUserRole === 'student' && (application.status === 'created' || application.status === 'waiting_for_la_approval' || application.status === 'learning_agreement_approved')) ||
+(currentUserRole === 'overseas_staff' && application.status !== 'closed' && application.status !== 'canceled')
+) {
+<div class="card shadow-sm mb-3 border-danger">
+  <div class="card-header text-danger fw-semibold">Application Management</div>
+  <div class="card-body">
+    @if (actionError) {
+    <div class="alert alert-danger py-2">{{ actionError }}</div>
+    }
+
+    <h2 class="h6">Cancel Application</h2>
+    <p class="text-muted">Warning: cancellation is irreversible.</p>
+    <div class="row g-2 align-items-start">
+      <div class="col-md-9">
+        <textarea class="form-control" [(ngModel)]="cancelReasonInput" placeholder="Cancellation reason (required)..." rows="2"></textarea>
+      </div>
+      <div class="col-md-3">
+        <button class="btn btn-danger w-100" (click)="cancelApp()">Confirm Cancellation</button>
+      </div>
+    </div>
+
+    @if (currentUserRole === 'overseas_staff' && application.status === 'exam_recognition_completed') {
+    <hr>
+    <h2 class="h6">Close Application</h2>
+    <p class="text-muted">Documentation is complete and all exams have been recognised. You can close the application.</p>
+    <button class="btn btn-success" (click)="closeApp()">Close Application Successfully</button>
+    }
+  </div>
+</div>
+}
+
+@if (currentUserRole === 'student' && application.status === 'mobility_in_progress') {
+  @if (getPendingModification()) {
+  <!-- una proposta è già in revisione: niente doppio invio (il backend lo rifiuterebbe) -->
+  <div class="alert alert-info shadow-sm">
+    A Learning Agreement modification is already under review by your coordinator.
+    You will be able to propose another one after the current proposal has been evaluated.
+  </div>
+  } @else {
+  <app-modification-form [application]="application" [applicationId]="applicationId" (applicationUpdated)="onApplicationUpdated()"></app-modification-form>
+  }
+}
+
+}
+@else {
+<div class="text-center text-muted py-5">
+  <div class="spinner-border text-primary" role="status"></div>
+  <p class="mt-2">Loading application details in progress...</p>
+</div>
+}

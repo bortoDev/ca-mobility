@@ -1,0 +1,63 @@
+/* stili globali dell'applicazione */
+
+/* Bootstrap 5 */
+@import "bootstrap/dist/css/bootstrap.min.css";
+
+/*
+   Tema rosso Ca' Foscari.
+   Rimappiamo il colore "primary" di Bootstrap (e i link) sul rosso Ca' Foscari,
+   così navbar, bottoni primari, bottoni outline, link e spinner seguono il colore
+   dell'università. I colori semantici (success / danger / warning) restano invariati.
+ */
+:root {
+  --cf-red: #b3242a;        /* rosso Ca' Foscari */
+  --cf-red-dark: #8c1c21;   /* hover */
+  --cf-red-darker: #7a181d; /* active */
+
+  /* applichiamo il rosso Ca' Foscari al "primary" e ai link di Bootstrap */
+  --bs-primary: var(--cf-red);
+  --bs-primary-rgb: 179, 36, 42;
+  --bs-link-color: var(--cf-red);
+  --bs-link-color-rgb: 179, 36, 42;
+  --bs-link-hover-color: var(--cf-red-dark);
+  --bs-link-hover-color-rgb: 140, 28, 33;
+}
+
+/* bottoni primari pieni */
+.btn-primary {
+  --bs-btn-bg: var(--cf-red);
+  --bs-btn-border-color: var(--cf-red);
+  --bs-btn-hover-bg: var(--cf-red-dark);
+  --bs-btn-hover-border-color: var(--cf-red-dark);
+  --bs-btn-active-bg: var(--cf-red-darker);
+  --bs-btn-active-border-color: var(--cf-red-darker);
+  --bs-btn-disabled-bg: var(--cf-red);
+  --bs-btn-disabled-border-color: var(--cf-red);
+  --bs-btn-focus-shadow-rgb: 179, 36, 42;
+}
+
+/* bottoni primari outline */
+.btn-outline-primary {
+  --bs-btn-color: var(--cf-red);
+  --bs-btn-border-color: var(--cf-red);
+  --bs-btn-hover-bg: var(--cf-red);
+  --bs-btn-hover-border-color: var(--cf-red);
+  --bs-btn-active-bg: var(--cf-red);
+  --bs-btn-active-border-color: var(--cf-red);
+  --bs-btn-focus-shadow-rgb: 179, 36, 42;
+}
+
+/* piccoli ritocchi globali */
+body {
+  background-color: #f5f6f8;
+}
+
+/* un po' di spazio sotto la navbar per ogni pagina */
+.main-content {
+  padding: 1.5rem 0 3rem;
+}
+
+/* mostra le stringhe di stato (es. mobility_in_progress) in modo più leggibile */
+.text-status {
+  text-transform: capitalize;
+}

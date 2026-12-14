@@ -1,0 +1,48 @@
+<div class="row justify-content-center">
+  <div class="col-12 col-sm-8 col-md-5">
+    <div class="card shadow-sm mt-4">
+      <div class="card-body p-4">
+        <div class="text-center mb-3">
+          <img src="favicon.ico" alt="Overseas Mobility logo" width="96" height="96"
+            class="rounded shadow-sm" style="object-fit: contain;">
+        </div>
+        <h1 class="h4 mb-1 text-center">Overseas Mobility</h1>
+        <p class="text-muted text-center mb-4">Sign in to access the service</p>
+
+        <form [formGroup]="loginForm" (ngSubmit)="onSubmit()">
+          <div class="mb-3">
+            <label class="form-label">Email</label>
+            <input type="text" class="form-control" formControlName="mail">
+            @if (loginForm.get('mail')?.invalid && loginForm.get('mail')?.touched) {
+            <small class="text-danger">Mail is required</small>
+            }
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label">Password</label>
+            <input type="password" class="form-control" formControlName="password" (keydown.space)="$event.preventDefault()">
+            @if (loginForm.get('password')?.invalid && loginForm.get('password')?.touched) {
+            <small class="text-danger">Password is required</small>
+            }
+          </div>
+
+          @if (loginError) {
+          <div class="alert alert-danger py-2">{{ loginError }}</div>
+          }
+
+          <button type="submit" class="btn btn-primary w-100">Access to the service</button>
+        </form>
+
+        <!-- Account demo precaricati dal seed del backend, utili per provare i tre ruoli -->
+        <details class="mt-4">
+          <summary class="text-muted small">Demo accounts (preloaded test data)</summary>
+          <div class="small mt-2">
+            <p class="mb-1"><strong>Student:</strong> mario.rossi&#64;stud.unive.it / student123</p>
+            <p class="mb-1"><strong>Coordinator:</strong> elena.martinelli&#64;unive.it / coord123</p>
+            <p class="mb-0"><strong>Overseas staff:</strong> roberto.ferrari&#64;unive.it / staff123</p>
+          </div>
+        </details>
+      </div>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,24 @@
+
+# --- Core ---
+Flask==3.1.0
+Flask-SQLAlchemy==3.1.1
+SQLAlchemy==2.0.36
+ 
+# --- Driver PostgreSQL ---
+psycopg2-binary==2.9.10
+ 
+# --- Configurazione da .env ---
+python-dotenv==1.0.1
+ 
+# --- Migrazioni dello schema (utile per un progetto di Basi di Dati) ---
+Flask-Migrate==4.0.7
+ 
+# --- CORS: serve perche' il frontend Angular gira su un'altra origine ---
+Flask-Cors==5.0.0
+ 
+# --- Autenticazione via token JWT ---
+Flask-JWT-Extended==4.7.1
+ 
+ # --- Hashing password ---
+bcrypt==4.2.1
+     # Validazione dati (incluso in FastAPI)

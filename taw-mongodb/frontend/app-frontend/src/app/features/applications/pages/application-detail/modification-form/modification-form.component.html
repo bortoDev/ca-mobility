@@ -1,0 +1,83 @@
+<div class="card shadow-sm mb-3 border-info">
+  <div class="card-header fw-semibold">Propose an Amendment to the Learning Agreement</div>
+  <div class="card-body">
+    <p class="text-muted">Please fill out the fields below to submit a new document and explain the changes.</p>
+
+    @if (errorModification) {
+    <div class="alert alert-danger py-2"><strong>Error:</strong> {{ errorModification }}</div>
+    }
+    @if (successModification) {
+    <div class="alert alert-success py-2"><strong>Operation completed:</strong> {{ successModification }}</div>
+    }
+
+    <div class="mb-3">
+      <label class="form-label" for="modDescription">Reason for Amendment (Required)</label>
+      <textarea id="modDescription" class="form-control" rows="2"
+        placeholder="Briefly explain why you are requesting this amendment..." [(ngModel)]="description"></textarea>
+    </div>
+
+    <div class="mb-3">
+      <label class="form-label" for="modFile">New Learning Agreement (PDF)</label>
+      <input id="modFile" type="file" class="form-control" style="max-width: 360px;" accept="application/pdf" (change)="onFileSelected($event)">
+    </div>
+
+    <label class="form-label">Current Exams Mapping</label>
+    <div class="table-responsive">
+      <table class="table table-bordered table-sm align-middle">
+        <thead class="table-light">
+          <tr>
+            <th>Foreign Course</th>
+            <th>Home Course</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (exam of examMappings; track $index; let i = $index) {
+          <tr>
+            @if (editingRowIndex === i) {
+            <td>
+              <div class="d-flex flex-column gap-1">
+                <input type="text" class="form-control form-control-sm" [(ngModel)]="exam.foreingCourseCode" placeholder="Code">
+                <input type="text" class="form-control form-control-sm" [(ngModel)]="exam.foreingCourseTitle" placeholder="Title">
+                <input type="number" min="1" class="form-control form-control-sm" [(ngModel)]="exam.foreingCourseCredits" placeholder="CFU">
+              </div>
+            </td>
+            <td>
+              <div class="d-flex flex-column gap-1">
+                <input type="text" class="form-control form-control-sm" [(ngModel)]="exam.homeCourseCode" placeholder="Code">
+                <input type="text" class="form-control form-control-sm" [(ngModel)]="exam.homeCourseTitle" placeholder="Title">
+                <input type="number" min="1" class="form-control form-control-sm" [(ngModel)]="exam.homeCourseCredits" placeholder="CFU">
+              </div>
+            </td>
+            <td>
+              <button class="btn btn-sm btn-success" (click)="stopEditingExam()" [disabled]="!exam.homeCourseCode.trim() || !exam.homeCourseTitle.trim() || !exam.foreingCourseCode.trim() || !exam.foreingCourseTitle.trim()">Save</button>
+              <button class="btn btn-sm btn-outline-secondary" (click)="cancelEditingExam()">Cancel</button>
+            </td>
+            } @else {
+            <td>{{ exam.foreingCourseTitle }} ({{ exam.foreingCourseCode }}) - {{ exam.foreingCourseCredits }} CFU</td>
+            <td>{{ exam.homeCourseTitle }} ({{ exam.homeCourseCode }}) - {{ exam.homeCourseCredits }} CFU</td>
+            <td>
+              <div class="d-flex gap-1">
+                <button class="btn btn-sm btn-outline-primary" (click)="startEditingExam(i)" [disabled]="editingRowIndex !== null">Edit</button>
+                <button class="btn btn-sm btn-outline-danger" (click)="removeExam(i)" [disabled]="editingRowIndex !== null">Remove</button>
+              </div>
+            </td>
+            }
+          </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    @if (editingRowIndex === null) {
+      <button class="btn btn-sm btn-outline-secondary mb-3" (click)="addExam()">+ Add New Exam</button>
+    }
+
+    <div>
+      <button class="btn btn-primary" (click)="submitModification()"
+        [disabled]="!description.trim() || !modifiedLAFile">
+        Submit Amendment Proposal
+      </button>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,17 @@
+# Dati di runtime (il DB e gli upload arrivano dal volume montato in docker-compose)
+db/
+
+# Ambienti virtuali e cache Python
+.venv/
+.venv-test/
+venv/
+**/__pycache__/
+*.pyc
+.pytest_cache/
+
+# Config locale: in Docker le variabili arrivano da docker-compose (env_file)
+.env
+
+# Varie
+.DS_Store
+.devcontainer/

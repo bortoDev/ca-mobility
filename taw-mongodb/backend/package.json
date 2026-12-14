@@ -1,0 +1,35 @@
+{
+    "name": "ca-mobility",
+    "main": "dist/ca-mobility.js",
+    "version": "1.0.0",
+    "author": "Andrea Matteazzi, Filippo Bortolato, Andrei Stetco",
+    "dependencies": {
+        "colors": "^1.4.0",
+        "cors": "^2.8.5",
+        "dotenv": "^8.6.0",
+        "express": "^4.21.0",
+        "express-jwt": "^8.4.1",
+        "jsonwebtoken": "^9.0.0",
+        "mongoose": "^8.13.2",
+        "multer": "^2.1.1",
+        "passport": "^0.7.0",
+        "passport-http": "^0.3.0",
+        "socket.io": "^4.6.1"
+    },
+    "devDependencies": {
+        "@types/express": "^4.17.1",
+        "@types/jsonwebtoken": "^8.5.1",
+        "@types/multer": "^2.1.0",
+        "@types/node": "^22.0.0",
+        "@types/passport": "^1.0.17",
+        "@types/passport-http": "^0.3.11",
+        "tsx": "^4.22.4",
+        "typescript": "^5.8.0"
+    },
+    "scripts": {
+        "compile": "npx tsc",
+        "start": "node dist/ca-mobility.js",
+        "test:e2e": "tsx --test src/tests/e2e.test.ts"
+    },
+    "private": true
+}

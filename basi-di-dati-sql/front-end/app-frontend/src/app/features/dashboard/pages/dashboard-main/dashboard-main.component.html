@@ -1,0 +1,166 @@
+@if (user) {
+<div class="mb-4">
+  <h1 class="h3 mb-1">Reserved Area — Overseas Mobility</h1>
+  <p class="text-muted">Welcome, {{ user.name }} {{ user.surname }}!</p>
+</div>
+
+<!-- Notifiche: azioni che richiedono attenzione -->
+@if (notifications.length > 0) {
+<div class="alert alert-warning shadow-sm">
+  <h2 class="h6 mb-2">Notifications — actions that need your attention</h2>
+  <ul class="mb-0">
+    @for (note of notifications; track note) {
+    <li>{{ note }}</li>
+    }
+  </ul>
+</div>
+}
+
+<!-- Statistiche + filtro (comune a tutti i ruoli) -->
+@if (applications.length > 0) {
+<div class="card shadow-sm mb-4">
+  <div class="card-body">
+    <h2 class="h6 text-muted mb-2">Overview</h2>
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+      <span class="badge bg-dark fs-6">Total: {{ totalCount }}</span>
+      <span class="badge bg-primary fs-6">Active: {{ activeCount }}</span>
+      @for (s of statusCounts; track s.status) {
+      <span class="badge bg-secondary text-status">{{ s.status }}: {{ s.count }}</span>
+      }
+    </div>
+    <div class="row g-2 align-items-center">
+      <div class="col-auto"><label class="col-form-label fw-semibold">Filter by status:</label></div>
+      <div class="col-auto">
+        <select class="form-select form-select-sm text-status" [(ngModel)]="statusFilter">
+          <option value="all">All ({{ totalCount }})</option>
+          @for (s of statusCounts; track s.status) {
+          <option [value]="s.status">{{ s.status }} ({{ s.count }})</option>
+          }
+        </select>
+      </div>
+    </div>
+  </div>
+</div>
+}
+
+@switch (user.role) {
+
+@case ('student') {
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h2 class="h5 mb-0">Your Mobility Applications</h2>
+  <button class="btn btn-primary" routerLink="/applications/new">+ New Application</button>
+</div>
+
+@if (applications.length === 0) {
+<div class="alert alert-info">You have not yet created any mobility applications.</div>
+} @else {
+<div class="row g-3">
+  @for (app of filteredApplications; track app._id) {
+  <div class="col-12 col-md-6 col-lg-4">
+    <div class="card h-100 shadow-sm">
+      <div class="card-body d-flex flex-column">
+        <h3 class="h6 card-title">{{ getHostName(app.hostInstitution) }}</h3>
+        <p class="card-text mb-1"><small class="text-muted">Academic Year:</small> {{ app.academicYear }}</p>
+        <p class="card-text mb-3">
+          <span class="badge rounded-pill bg-secondary text-status">{{ app.status }}</span>
+        </p>
+        <button class="btn btn-outline-primary btn-sm mt-auto" [routerLink]="['/applications', app._id]">View Details</button>
+      </div>
+    </div>
+  </div>
+  }
+</div>
+}
+}
+
+@case ('academic_coordinator') {
+<h2 class="h5 mb-1">Practices awaiting your review</h2>
+<p class="text-muted">Applications from students who chose you as their academic coordinator.</p>
+
+@if (applications.length === 0) {
+<div class="alert alert-info">No student has assigned you any practices yet.</div>
+} @else {
+<div class="row g-3">
+  @for (app of filteredApplications; track app._id) {
+  <div class="col-12 col-md-6 col-lg-4">
+    <div class="card h-100 shadow-sm">
+      <div class="card-body d-flex flex-column">
+        <h3 class="h6 card-title">{{ getStudentName(app.student) }}</h3>
+        <p class="card-text mb-1"><small class="text-muted">Destination:</small> {{ getHostName(app.hostInstitution) }}</p>
+        <p class="card-text mb-3">
+          <span class="badge rounded-pill bg-secondary text-status">{{ app.status }}</span>
+        </p>
+        <button class="btn btn-outline-primary btn-sm mt-auto" [routerLink]="['/applications', app._id]">Evaluate Practice</button>
+      </div>
+    </div>
+  </div>
+  }
+</div>
+}
+}
+
+@case ('overseas_staff') {
+<h2 class="h5 mb-1">Global Control Panel</h2>
+<p class="text-muted">Manage and close all university practices.</p>
+
+@if (applications.length === 0) {
+<div class="alert alert-info">No practices available in the system.</div>
+} @else {
+
+<!-- Riepilogo per paese e per istituzione ospitante (solo ufficio Overseas) -->
+<div class="row g-3 mb-3">
+  <div class="col-md-6">
+    <div class="card shadow-sm h-100">
+      <div class="card-header fw-semibold">Applications by Country</div>
+      <ul class="list-group list-group-flush">
+        @for (c of countryCounts; track c.country) {
+        <li class="list-group-item d-flex justify-content-between align-items-center py-1">
+          {{ c.country }}
+          <span class="badge bg-secondary rounded-pill">{{ c.count }}</span>
+        </li>
+        }
+      </ul>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="card shadow-sm h-100">
+      <div class="card-header fw-semibold">Applications by Host Institution</div>
+      <ul class="list-group list-group-flush">
+        @for (i of institutionCounts; track i.institution) {
+        <li class="list-group-item d-flex justify-content-between align-items-center py-1">
+          {{ i.institution }}
+          <span class="badge bg-secondary rounded-pill">{{ i.count }}</span>
+        </li>
+        }
+      </ul>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  @for (app of filteredApplications; track app._id) {
+  <div class="col-12 col-md-6 col-lg-4">
+    <div class="card h-100 shadow-sm">
+      <div class="card-body d-flex flex-column">
+        <h3 class="h6 card-title">{{ getStudentName(app.student) }}</h3>
+        <p class="card-text mb-1"><small class="text-muted">Destination:</small> {{ getHostName(app.hostInstitution) }}</p>
+        <p class="card-text mb-3">
+          <span class="badge rounded-pill bg-secondary text-status">{{ app.status }}</span>
+        </p>
+        <button class="btn btn-outline-primary btn-sm mt-auto" [routerLink]="['/applications', app._id]">Manage Practice</button>
+      </div>
+    </div>
+  </div>
+  }
+</div>
+}
+}
+
+}
+}
+@else {
+<div class="text-center text-muted py-5">
+  <div class="spinner-border text-primary" role="status"></div>
+  <p class="mt-2">Profile loading in progress...</p>
+</div>
+}

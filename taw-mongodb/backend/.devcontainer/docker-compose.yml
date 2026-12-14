@@ -1,0 +1,23 @@
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    command: sleep infinity
+    volumes:
+      - ..:/app:cached
+      - app-node-modules:/app/node_modules
+    depends_on:
+      - mongo-taw
+
+  mongo-taw:
+    image: mongo:7
+    restart: unless-stopped
+    volumes:
+      - mong-taw-test-data:/data/db
+    ports:
+      - "27017:27017"
+
+volumes:
+  mong-taw-test-data:
+  app-node-modules:

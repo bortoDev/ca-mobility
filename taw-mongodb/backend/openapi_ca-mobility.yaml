@@ -1,0 +1,797 @@
+openapi: 3.0.3
+info:
+  title: Overseas Mobility API
+  version: "1.0.0"
+  description: >
+    REST API for managing Ca' Foscari overseas mobility applications
+    (TAW 2025/2026 project). Three roles: `student`, `academic_coordinator`
+    (referent lecturer) and `overseas_staff`.
+
+    Authentication: obtain a JWT via `POST /api/login` using HTTP Basic auth,
+    then send it as `Authorization: Bearer <token>` on every other request.
+
+    Error responses share the shape `{ error: true, errormessage: string }`.
+servers:
+  - url: http://localhost:8080
+    description: Local development server
+
+tags:
+  - name: Auth
+  - name: Users
+  - name: Institutions
+  - name: Applications
+  - name: Learning Agreement
+  - name: Modifications
+  - name: Exams
+  - name: Transcript
+
+paths:
+  /api/:
+    get:
+      tags: [Auth]
+      summary: API info and endpoint list
+      security: []
+      responses:
+        "200": { description: API metadata }
+
+  /api/login:
+    post:
+      tags: [Auth]
+      summary: Login (HTTP Basic) and obtain a JWT
+      description: Send credentials via HTTP Basic auth. Returns a bearer token valid 3h.
+      security:
+        - basicAuth: []
+      responses:
+        "200":
+          description: Token issued
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error: { type: boolean, example: false }
+                  errormessage: { type: string, example: "" }
+                  token: { type: string, example: "eyJhbGciOiJI..." }
+        "401": { $ref: "#/components/responses/Error" }
+
+  /api/users/me:
+    get:
+      tags: [Users]
+      summary: Current authenticated user
+      responses:
+        "200":
+          description: User data (without salt/digest)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error: { type: boolean }
+                  errormessage: { type: string }
+                  user: { $ref: "#/components/schemas/User" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /api/users:
+    get:
+      tags: [Users]
+      summary: List users, optionally filtered by role
+      parameters:
+        - name: role
+          in: query
+          required: false
+          schema: { $ref: "#/components/schemas/Role" }
+      responses:
+        "200":
+          description: List of users
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error: { type: boolean }
+                  errormessage: { type: string }
+                  users:
+                    type: array
+                    items: { $ref: "#/components/schemas/User" }
+        "400": { $ref: "#/components/responses/Error" }
+
+  /api/institutions:
+    get:
+      tags: [Institutions]
+      summary: List host institutions (optionally by country)
+      parameters:
+        - name: country
+          in: query
+          required: false
+          schema: { type: string }
+      responses:
+        "200":
+          description: List of institutions
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/HostInstitution" }
+    post:
+      tags: [Institutions]
+      summary: Create a host institution (overseas_staff only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, country, city]
+              properties:
+                name: { type: string }
+                country: { type: string }
+                city: { type: string }
+                website: { type: string }
+      responses:
+        "201":
+          description: Created institution
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/HostInstitution" }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+
+  /api/institutions/{id}:
+    delete:
+      tags: [Institutions]
+      summary: Delete a host institution (overseas_staff only)
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200":
+          description: Deleted institution
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/HostInstitution" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /api/applications:
+    get:
+      tags: [Applications]
+      summary: List applications visible to the caller
+      description: >
+        students see their own; coordinators see the ones they are referent of;
+        staff see all. Student/coordinator/institution refs are populated.
+      responses:
+        "200":
+          description: List of applications
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/MobilityApplication" }
+    post:
+      tags: [Applications]
+      summary: Create a mobility application (student only)
+      description: >
+        `status` is always forced to `created`; `examMappings.recognitionDecision`
+        is forced to `pending`. The referent must be a valid `academic_coordinator`
+        and the host institution must exist.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateApplication" }
+      responses:
+        "201":
+          description: Application created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error: { type: boolean }
+                  errormessage: { type: string }
+                  id: { $ref: "#/components/schemas/ObjectId" }
+                  application: { $ref: "#/components/schemas/MobilityApplication" }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+
+  /api/applications/{id}:
+    get:
+      tags: [Applications]
+      summary: Get a single application (authorized roles only)
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200":
+          description: Application detail
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MobilityApplication" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /api/applications/{id}/documents:
+    get:
+      tags: [Applications]
+      summary: Document history (all LA + ToR versions metadata)
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200":
+          description: Sorted document versions
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error: { type: boolean }
+                  errormessage: { type: string }
+                  documents:
+                    type: array
+                    items: { $ref: "#/components/schemas/DocumentVersion" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /api/applications/{id}/dates:
+    patch:
+      tags: [Applications]
+      summary: Set actual arrival/departure dates (owner student)
+      description: Allowed in `pre_departure_completed` or `mobility_in_progress`; moves status to `mobility_in_progress`.
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                actualArrivalDate: { type: string, format: date }
+                actualDepartureDate: { type: string, format: date }
+      responses:
+        "200":
+          description: Updated application
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MobilityApplication" }
+        "400": { $ref: "#/components/responses/Error" }
+
+  /api/applications/{id}/pre-departure:
+    patch:
+      tags: [Applications]
+      summary: Mark pre-departure complete (overseas_staff)
+      description: Only from status `learning_agreement_approved`.
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200": { $ref: "#/components/responses/AppEnvelope" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /api/applications/{id}/close:
+    patch:
+      tags: [Applications]
+      summary: Close an application (overseas_staff)
+      description: Only from `exam_recognition_completed`, with ToR uploaded and all exams approved.
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200": { $ref: "#/components/responses/AppEnvelope" }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+
+  /api/applications/{id}/cancel:
+    patch:
+      tags: [Applications]
+      summary: Cancel an application
+      description: >
+        Owner student (only in created / waiting_for_la_approval /
+        learning_agreement_approved) or overseas_staff (any non closed/canceled).
+        Coordinators cannot cancel.
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                cancelReason: { type: string }
+      responses:
+        "200": { $ref: "#/components/responses/AppEnvelope" }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+
+  /api/applications/{id}/learning_agreement:
+    get:
+      tags: [Learning Agreement]
+      summary: Download the latest Learning Agreement PDF
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200":
+          description: PDF stream
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+        "404": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [Learning Agreement]
+      summary: Upload a Learning Agreement version (owner student)
+      description: Allowed in `created` or `waiting_for_la_approval`; moves status to `waiting_for_la_approval`. PDF only, max 10MB.
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        "200": { $ref: "#/components/responses/AppEnvelope" }
+        "400": { $ref: "#/components/responses/Error" }
+
+  /api/applications/{id}/learning_agreement/review:
+    patch:
+      tags: [Learning Agreement]
+      summary: Referent approves/rejects the Learning Agreement
+      description: Only the referent coordinator, only in `waiting_for_la_approval`. Reject requires a motivation and moves status back to `created`. Approve records the document approval and moves to `learning_agreement_approved` only when every exam mapping has also been approved; otherwise it stays in `waiting_for_la_approval`.
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision: { type: string, enum: [approved, rejected] }
+                motivation: { type: string, description: required when rejected }
+      responses:
+        "200": { $ref: "#/components/responses/AppEnvelope" }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+
+  /api/applications/{id}/learning_agreement/modifications:
+    get:
+      tags: [Modifications]
+      summary: List proposed LA/exam-mapping modifications
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200":
+          description: Modifications
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error: { type: boolean }
+                  errormessage: { type: string }
+                  laModifications:
+                    type: array
+                    items: { $ref: "#/components/schemas/LAModification" }
+    post:
+      tags: [Modifications]
+      summary: Propose a modification with a new LA (owner student)
+      description: >
+        Only in `mobility_in_progress` and only if no other modification is
+        pending. The new exam mappings are applied provisionally; on rejection
+        the previous mappings and LA are restored.
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, description, examMappings]
+              properties:
+                file: { type: string, format: binary }
+                description: { type: string }
+                examMappings:
+                  type: string
+                  description: JSON-encoded array of ExamMapping (sent as a form field)
+      responses:
+        "200": { $ref: "#/components/responses/AppEnvelope" }
+        "400": { $ref: "#/components/responses/Error" }
+
+  /api/applications/{id}/learning_agreement/modifications/{modId}/review:
+    patch:
+      tags: [Modifications]
+      summary: Referent approves/rejects a modification
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+        - name: modId
+          in: path
+          required: true
+          schema: { $ref: "#/components/schemas/ObjectId" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision, motivation]
+              properties:
+                decision: { type: string, enum: [approved, rejected] }
+                motivation: { type: string, description: "required (string); mandatory content when rejected" }
+      responses:
+        "200": { $ref: "#/components/responses/AppEnvelope" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /api/applications/{id}/transcript:
+    get:
+      tags: [Transcript]
+      summary: Download the latest Transcript of Records PDF
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200":
+          description: PDF stream
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+        "404": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [Transcript]
+      summary: Upload Transcript of Records (owner student)
+      description: Allowed in `mobility_in_progress` or `under_exam_recognition`; the first upload moves status to `under_exam_recognition` and resets every exam approval to `pending` for the final grade-based recognition. PDF only, max 10MB.
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        "200": { $ref: "#/components/responses/AppEnvelope" }
+        "400": { $ref: "#/components/responses/Error" }
+
+  /api/applications/{id}/exams:
+    get:
+      tags: [Exams]
+      summary: List exam mappings
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200":
+          description: Exam mappings
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error: { type: boolean }
+                  errormessage: { type: string }
+                  examMappings:
+                    type: array
+                    items: { $ref: "#/components/schemas/ExamMapping" }
+    post:
+      tags: [Exams]
+      summary: Add an exam mapping (owner student)
+      description: Allowed only in `created` or `waiting_for_la_approval`.
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ExamMappingInput" }
+      responses:
+        "200": { $ref: "#/components/responses/ExamsEnvelope" }
+        "400": { $ref: "#/components/responses/Error" }
+
+  /api/applications/{id}/exams/{examId}:
+    patch:
+      tags: [Exams]
+      summary: Edit an exam mapping (owner student)
+      description: Allowed only in `created` or `waiting_for_la_approval`.
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+        - { $ref: "#/components/parameters/ExamId" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ExamMappingInput" }
+      responses:
+        "200": { $ref: "#/components/responses/ExamsEnvelope" }
+        "400": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [Exams]
+      summary: Delete an exam mapping (owner student)
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+        - { $ref: "#/components/parameters/ExamId" }
+      responses:
+        "200": { $ref: "#/components/responses/ExamsEnvelope" }
+        "400": { $ref: "#/components/responses/Error" }
+
+  /api/applications/{id}/exams/{examId}/grade:
+    patch:
+      tags: [Exams]
+      summary: Record grade + exam date (owner student)
+      description: Allowed in `mobility_in_progress` or `under_exam_recognition`.
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+        - { $ref: "#/components/parameters/ExamId" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [gradeObtained, examDate]
+              properties:
+                gradeObtained: { type: string, example: "28" }
+                examDate: { type: string, format: date }
+      responses:
+        "200":
+          description: Updated exam
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error: { type: boolean }
+                  errormessage: { type: string }
+                  exam: { $ref: "#/components/schemas/ExamMapping" }
+        "400": { $ref: "#/components/responses/Error" }
+
+  /api/applications/{id}/exams/{examId}/approve:
+    patch:
+      tags: [Exams]
+      summary: Referent approves/rejects an exam (mapping pre-departure, recognition post-return)
+      description: >
+        Only the referent coordinator. Usable in two phases:
+        (1) `waiting_for_la_approval` - approval/rejection of the exam MAPPING; no grade
+        needed; when the LA document is approved AND every exam mapping is approved the
+        application moves to `learning_agreement_approved`.
+        (2) `under_exam_recognition` - final RECOGNITION; approval requires the exam to have
+        a grade and date; when all exams are approved status becomes `exam_recognition_completed`.
+        Rejection always requires a recognitionNote.
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+        - { $ref: "#/components/parameters/ExamId" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [recognitionDecision]
+              properties:
+                recognitionDecision: { type: string, enum: [approved, rejected] }
+                recognitionNote: { type: string, description: required when rejected }
+      responses:
+        "200":
+          description: Updated exam + resulting application status
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error: { type: boolean }
+                  errormessage: { type: string }
+                  exam: { $ref: "#/components/schemas/ExamMapping" }
+                  applicationStatus: { $ref: "#/components/schemas/ApplicationStatus" }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    basicAuth:
+      type: http
+      scheme: basic
+
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      description: Application id
+      schema: { $ref: "#/components/schemas/ObjectId" }
+    ExamId:
+      name: examId
+      in: path
+      required: true
+      schema: { $ref: "#/components/schemas/ObjectId" }
+
+  responses:
+    Error:
+      description: Error envelope
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    AppEnvelope:
+      description: Standard application envelope
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error: { type: boolean }
+              errormessage: { type: string }
+              application: { $ref: "#/components/schemas/MobilityApplication" }
+    ExamsEnvelope:
+      description: Exam mappings envelope
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error: { type: boolean }
+              errormessage: { type: string }
+              examMappings:
+                type: array
+                items: { $ref: "#/components/schemas/ExamMapping" }
+
+  schemas:
+    ObjectId:
+      type: string
+      example: "665f1c2b9a1e4c0012a3b4c5"
+    Role:
+      type: string
+      enum: [student, academic_coordinator, overseas_staff]
+    MobilityPeriod:
+      type: string
+      enum: [first_semester, second_semester, full_year]
+    ApplicationStatus:
+      type: string
+      enum:
+        - created
+        - waiting_for_la_approval
+        - learning_agreement_approved
+        - pre_departure_completed
+        - mobility_in_progress
+        - under_exam_recognition
+        - exam_recognition_completed
+        - closed
+        - canceled
+    ReviewDecision:
+      type: string
+      enum: [pending, approved, rejected]
+    DocumentType:
+      type: string
+      enum: [learning_agreement, transcript_of_records]
+
+    Error:
+      type: object
+      properties:
+        error: { type: boolean, example: true }
+        errormessage: { type: string, example: "Application not found" }
+        statusCode: { type: integer, example: 404 }
+
+    User:
+      type: object
+      properties:
+        _id: { $ref: "#/components/schemas/ObjectId" }
+        name: { type: string }
+        surname: { type: string }
+        mail: { type: string, format: email }
+        role: { $ref: "#/components/schemas/Role" }
+        studentID: { type: string, nullable: true }
+        degreeProgram: { type: string, nullable: true }
+        department: { type: string, nullable: true }
+
+    HostInstitution:
+      type: object
+      properties:
+        _id: { $ref: "#/components/schemas/ObjectId" }
+        name: { type: string }
+        country: { type: string }
+        city: { type: string }
+        website: { type: string, nullable: true }
+
+    ExamMappingInput:
+      type: object
+      required: [foreingCourseCode, foreingCourseTitle, foreingCourseCredits, homeCourseCode, homeCourseTitle, homeCourseCredits]
+      properties:
+        foreingCourseCode: { type: string }
+        foreingCourseTitle: { type: string }
+        foreingCourseCredits: { type: number }
+        homeCourseCode: { type: string }
+        homeCourseTitle: { type: string }
+        homeCourseCredits: { type: number }
+
+    ExamMapping:
+      allOf:
+        - $ref: "#/components/schemas/ExamMappingInput"
+        - type: object
+          properties:
+            _id: { $ref: "#/components/schemas/ObjectId" }
+            gradeObtained: { type: string, nullable: true }
+            examDate: { type: string, format: date-time, nullable: true }
+            recognitionDecision: { $ref: "#/components/schemas/ReviewDecision" }
+            recognitionNote: { type: string, nullable: true }
+            recognitionDate: { type: string, format: date-time, nullable: true }
+            recognitionReviewedBy: { $ref: "#/components/schemas/ObjectId" }
+
+    DocumentVersion:
+      type: object
+      properties:
+        _id: { $ref: "#/components/schemas/ObjectId" }
+        filePath: { type: string }
+        fileName: { type: string }
+        documentType: { $ref: "#/components/schemas/DocumentType" }
+        versionNumber: { type: integer }
+        uploadedBy: { $ref: "#/components/schemas/ObjectId" }
+        uploadedAt: { type: string, format: date-time }
+
+    LAReview:
+      type: object
+      properties:
+        _id: { $ref: "#/components/schemas/ObjectId" }
+        documentVersionId: { $ref: "#/components/schemas/ObjectId" }
+        decision: { $ref: "#/components/schemas/ReviewDecision" }
+        motivation: { type: string, nullable: true }
+        reviewedBy: { $ref: "#/components/schemas/ObjectId" }
+        reviewedAt: { type: string, format: date-time }
+
+    LAModification:
+      type: object
+      properties:
+        _id: { $ref: "#/components/schemas/ObjectId" }
+        description: { type: string }
+        status: { $ref: "#/components/schemas/ReviewDecision" }
+        newDocumentVersionId: { $ref: "#/components/schemas/ObjectId" }
+        previousExamMappings:
+          type: array
+          items: { $ref: "#/components/schemas/ExamMapping" }
+        proposedBy: { $ref: "#/components/schemas/ObjectId" }
+        proposedAt: { type: string, format: date-time }
+        reviewedBy: { $ref: "#/components/schemas/ObjectId" }
+        reviewedAt: { type: string, format: date-time }
+        motivation: { type: string, nullable: true }
+
+    CreateApplication:
+      type: object
+      required: [coordinator, hostInstitution, academicYear, mobilityPeriod]
+      properties:
+        coordinator: { $ref: "#/components/schemas/ObjectId" }
+        hostInstitution: { $ref: "#/components/schemas/ObjectId" }
+        academicYear: { type: string, example: "2025/2026" }
+        mobilityPeriod: { $ref: "#/components/schemas/MobilityPeriod" }
+        examMappings:
+          type: array
+          items: { $ref: "#/components/schemas/ExamMappingInput" }
+
+    MobilityApplication:
+      type: object
+      properties:
+        _id: { $ref: "#/components/schemas/ObjectId" }
+        student:
+          oneOf:
+            - { $ref: "#/components/schemas/ObjectId" }
+            - { $ref: "#/components/schemas/User" }
+        coordinator:
+          oneOf:
+            - { $ref: "#/components/schemas/ObjectId" }
+            - { $ref: "#/components/schemas/User" }
+        hostInstitution:
+          oneOf:
+            - { $ref: "#/components/schemas/ObjectId" }
+            - { $ref: "#/components/schemas/HostInstitution" }
+        academicYear: { type: string }
+        mobilityPeriod: { $ref: "#/components/schemas/MobilityPeriod" }
+        status: { $ref: "#/components/schemas/ApplicationStatus" }
+        examMappings:
+          type: array
+          items: { $ref: "#/components/schemas/ExamMapping" }
+        documentVersions:
+          type: array
+          items: { $ref: "#/components/schemas/DocumentVersion" }
+        laReviews:
+          type: array
+          items: { $ref: "#/components/schemas/LAReview" }
+        laModifications:
+          type: array
+          items: { $ref: "#/components/schemas/LAModification" }
+        preDepartureCompletedAt: { type: string, format: date-time, nullable: true }
+        preDepartureCompletedBy: { $ref: "#/components/schemas/ObjectId" }
+        actualArrivalDate: { type: string, format: date-time, nullable: true }
+        actualDepartureDate: { type: string, format: date-time, nullable: true }
+        closedAt: { type: string, format: date-time, nullable: true }
+        closedBy: { $ref: "#/components/schemas/ObjectId" }
+        canceledAt: { type: string, format: date-time, nullable: true }
+        canceledBy: { $ref: "#/components/schemas/ObjectId" }
+        cancelReason: { type: string, nullable: true }
+
+security:
+  - bearerAuth: []

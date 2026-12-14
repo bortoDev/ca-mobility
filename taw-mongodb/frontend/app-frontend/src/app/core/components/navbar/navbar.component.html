@@ -1,0 +1,37 @@
+<!-- La navbar è mostrata solo quando l'utente è loggato: sulla pagina di login non appare -->
+@if (user) {
+<nav class="navbar navbar-expand-lg navbar-dark bg-primary shadow-sm">
+  <div class="container">
+    <a class="navbar-brand fw-semibold d-flex align-items-center gap-2" routerLink="/dashboard">
+      <img src="favicon.ico" alt="Overseas Mobility logo" width="32" height="32"
+        class="rounded bg-white p-1" style="object-fit: contain;">
+      <span>Overseas Mobility</span>
+    </a>
+
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav"
+      aria-controls="mainNav" aria-expanded="false" aria-label="Toggle navigation">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+
+    <div class="collapse navbar-collapse" id="mainNav">
+      <div class="navbar-nav me-auto">
+        <a class="nav-link" routerLink="/dashboard">Dashboard</a>
+
+        <a class="nav-link" routerLink="/institutions">
+          @if (user.role === 'overseas_staff') { Institution Management } @else { Partner Institutions }
+        </a>
+
+        @if (user.role === 'student') {
+          <a class="nav-link" routerLink="/applications/new">New Application</a>
+        }
+      </div>
+
+      <div class="d-flex align-items-center gap-2 mt-2 mt-lg-0">
+        <span class="navbar-text text-white">{{ user.name }} {{ user.surname }}</span>
+        <span class="badge bg-light text-dark text-status">{{ user.role }}</span>
+        <button class="btn btn-sm btn-outline-light" (click)="logout()">Logout</button>
+      </div>
+    </div>
+  </div>
+</nav>
+}
